@@ -1,13 +1,57 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ChevronRight, SlidersHorizontal } from 'lucide-react'
 import { QRCodeModal } from '@/components/qr-code-modal'
 
-const MOCK_QR_CODE = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Screenshot%202025-11-12%20at%2021.25.20-dj18xXaaWKIPXkmMaUJKJTB02b2hUL.png'
+interface RewardsScreenProps {
+  defaultEmail: string
+}
 
-export function RewardsScreen() {
+export function RewardsScreen({ defaultEmail }: RewardsScreenProps) {
   const [showQRModal, setShowQRModal] = useState(false)
+  const [userEmail, setUserEmail] = useState(defaultEmail)
+  const [emailInput, setEmailInput] = useState(defaultEmail)
+  const [customerData, setCustomerData] = useState({
+    name: 'Loading...',
+    points: '0',
+    loyaltyCode: '',
+    email: userEmail
+  })
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchCustomerData = async () => {
+      setLoading(true)
+      try {
+        const response = await fetch('/api/customer-data', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ email: userEmail }),
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          setCustomerData(data)
+        }
+      } catch (error) {
+        console.error('Error fetching customer data:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchCustomerData()
+  }, [userEmail])
+
+  const handleEmailSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (emailInput.trim()) {
+      setUserEmail(emailInput.trim())
+    }
+  }
 
   return (
     <>
@@ -23,6 +67,25 @@ export function RewardsScreen() {
           </button>
         </div>
 
+        {/* Email input field */}
+        <form onSubmit={handleEmailSubmit} className="mb-4">
+          <div className="flex gap-2">
+            <input
+              type="email"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              placeholder="Enter customer email"
+              className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-yellow-500 focus:outline-none focus:ring-2 focus:ring-yellow-500/20"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-yellow-500 px-6 py-2 text-sm font-semibold text-gray-900 hover:bg-yellow-400 active:bg-yellow-600"
+            >
+              Load
+            </button>
+          </div>
+        </form>
+
         {/* Points card */}
         <button 
           onClick={() => setShowQRModal(true)}
@@ -33,7 +96,9 @@ export function RewardsScreen() {
               <span className="absolute inset-0 flex items-center justify-center text-2xl font-bold text-red-600">Mi</span>
               <span className="absolute inset-0 flex items-center justify-center translate-x-4 text-2xl font-bold text-yellow-500">M</span>
             </div>
-            <span className="text-lg font-semibold text-gray-900">14,574 puntos</span>
+            <span className="text-lg font-semibold text-gray-900">
+              {loading ? 'Loading...' : `${parseInt(customerData.points).toLocaleString()} puntos`}
+            </span>
           </div>
           <ChevronRight className="h-5 w-5 text-gray-400" />
         </button>
@@ -97,7 +162,13 @@ export function RewardsScreen() {
         </div>
       </div>
 
-      {showQRModal && <QRCodeModal onClose={() => setShowQRModal(false)} />}
+      {showQRModal && (
+        <QRCodeModal 
+          email={userEmail} 
+          customerData={customerData}
+          onClose={() => setShowQRModal(false)} 
+        />
+      )}
     </>
   )
 }
